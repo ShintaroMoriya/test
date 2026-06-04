@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AIオーケストラ — 指揮者と専門エージェントによる協奏</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@500;700&display=swap');
+
+:root{
+    --c-primary:#0A2463;
+    --c-secondary:#1E56A0;
+    --c-tertiary:#3D84B8;
+    --c-quaternary:#78A6C8;
+    --c-bg:#E6F2F5;
+    --c-text:#2a3340;
+    --c-white:#ffffff;
+    --c-gold:#E0A458;
+    --shadow:0 8px 24px rgba(10,36,99,0.12);
+    --radius:14px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+    font-family:'Noto Sans JP',sans-serif;
+    color:var(--c-text);
+    line-height:1.7;
+    background:
+        radial-gradient(1200px 600px at 50% -10%, rgba(61,132,184,0.18), transparent 60%),
+        linear-gradient(180deg,#f3f9fb 0%, var(--c-bg) 100%);
+    min-height:100vh;
+    padding:24px 16px 60px;
+    display:flex;
+    justify-content:center;
+}
+.container{width:100%;max-width:920px;}
+
+/* ===== Header ===== */
+.header{text-align:center;margin-bottom:32px;}
+.eyebrow{
+    display:inline-block;
+    font-size:13px;letter-spacing:.28em;font-weight:700;
+    color:var(--c-tertiary);
+    border:1px solid rgba(61,132,184,.4);
+    border-radius:999px;
+    padding:6px 18px;margin-bottom:18px;
+}
+.title{
+    font-family:'Shippori Mincho',serif;
+    font-size:clamp(34px,6vw,56px);
+    font-weight:700;color:var(--c-primary);
+    letter-spacing:.04em;line-height:1.15;
+}
+.title .accent{color:var(--c-gold);}
+.subtitle{
+    font-size:clamp(15px,2.4vw,19px);
+    color:var(--c-secondary);font-weight:500;
+    margin-top:14px;
+}
+
+/* ===== Stage / Conductor ===== */
+.stage{
+    position:relative;
+    margin:34px 0;
+    padding:36px 20px 28px;
+    background:linear-gradient(180deg,#0A2463 0%, #143a7a 100%);
+    border-radius:24px;
+    box-shadow:var(--shadow);
+    overflow:hidden;
+}
+.stage::before{ /* spotlight */
+    content:"";position:absolute;top:-40%;left:50%;transform:translateX(-50%);
+    width:520px;height:520px;
+    background:radial-gradient(circle, rgba(224,164,88,.22), transparent 62%);
+    pointer-events:none;
+}
+.stage-label{
+    position:relative;text-align:center;color:#aac6e6;
+    font-size:12px;letter-spacing:.3em;font-weight:700;margin-bottom:18px;
+}
+.conductor{
+    position:relative;
+    width:96px;height:96px;margin:0 auto 6px;
+    border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:46px;
+    background:radial-gradient(circle at 35% 30%, #ffe7bd, var(--c-gold));
+    box-shadow:0 0 0 6px rgba(224,164,88,.18), 0 10px 28px rgba(0,0,0,.35);
+    transition:transform .3s;
+}
+.conductor.active{animation:conduct 1.1s ease-in-out infinite;}
+@keyframes conduct{
+    0%,100%{transform:rotate(-7deg) translateY(0);}
+    50%{transform:rotate(7deg) translateY(-6px);}
+}
+.conductor-name{
+    text-align:center;color:#fff;font-weight:700;font-size:16px;margin-top:4px;
+}
+.conductor-role{text-align:center;color:#9fc0e6;font-size:12.5px;margin-bottom:22px;}
+
+/* sections grid */
+.sections{
+    position:relative;
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(125px,1fr));
+    gap:14px;
+}
+.section-card{
+    background:rgba(255,255,255,.06);
+    border:1px solid rgba(255,255,255,.14);
+    border-radius:var(--radius);
+    padding:16px 12px;text-align:center;
+    color:#eaf2fb;
+    transition:transform .35s, background .35s, box-shadow .35s, border-color .35s;
+}
+.section-card .emoji{font-size:34px;display:block;line-height:1;transition:transform .35s;}
+.section-card .s-name{font-weight:700;font-size:15px;margin-top:8px;}
+.section-card .s-role{font-size:12px;color:#9fc0e6;margin-top:2px;}
+.section-card .s-mode{
+    display:inline-block;margin-top:9px;font-size:10.5px;font-weight:700;
+    letter-spacing:.05em;padding:2px 9px;border-radius:999px;
+    background:rgba(120,166,200,.18);color:#bcd6ef;
+}
+.section-card.playing{
+    background:rgba(224,164,88,.16);
+    border-color:var(--c-gold);
+    box-shadow:0 0 0 2px rgba(224,164,88,.35), 0 12px 30px rgba(0,0,0,.3);
+    transform:translateY(-6px);
+}
+.section-card.playing .emoji{animation:play 0.6s ease-in-out infinite;}
+@keyframes play{0%,100%{transform:translateY(0) scale(1);}50%{transform:translateY(-7px) scale(1.12);}}
+.section-card.done{border-color:rgba(120,200,150,.6);}
+.section-card.done .s-mode{background:rgba(120,200,150,.2);color:#bfe6cf;}
+
+/* ===== Controls ===== */
+.controls{
+    position:relative;display:flex;flex-wrap:wrap;
+    align-items:center;justify-content:center;gap:16px;margin-top:26px;
+}
+.btn{
+    font-family:inherit;font-weight:700;font-size:16px;letter-spacing:.04em;
+    color:#0A2463;cursor:pointer;border:none;
+    padding:14px 30px;border-radius:999px;
+    background:linear-gradient(180deg,#ffe7bd,var(--c-gold));
+    box-shadow:0 8px 20px rgba(224,164,88,.4);
+    transition:transform .2s, box-shadow .2s, opacity .2s;
+}
+.btn:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(224,164,88,.5);}
+.btn:active{transform:translateY(0);}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none;}
+.phase-pill{
+    color:#eaf2fb;font-weight:700;font-size:14px;
+    background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.18);
+    border-radius:999px;padding:9px 18px;min-width:150px;text-align:center;
+}
+.progress{
+    position:relative;height:8px;border-radius:999px;margin-top:22px;
+    background:rgba(255,255,255,.12);overflow:hidden;
+}
+.progress-bar{
+    position:absolute;left:0;top:0;height:100%;width:0;
+    background:linear-gradient(90deg,var(--c-tertiary),var(--c-gold));
+    border-radius:999px;transition:width .5s ease;
+}
+
+/* ===== Activity Log ===== */
+.log-wrap{margin-top:18px;}
+.log{
+    background:#06183f;border-radius:var(--radius);
+    border:1px solid rgba(255,255,255,.1);
+    padding:14px 16px;height:150px;overflow-y:auto;
+    font-family:'SFMono-Regular',Consolas,Menlo,monospace;
+    font-size:13px;color:#cfe0f5;
+}
+.log-line{opacity:0;transform:translateY(6px);animation:fadein .35s forwards;margin:3px 0;}
+.log-line .tag{color:var(--c-gold);font-weight:700;}
+@keyframes fadein{to{opacity:1;transform:none;}}
+.log::-webkit-scrollbar{width:7px;}
+.log::-webkit-scrollbar-thumb{background:rgba(120,166,200,.4);border-radius:4px;}
+
+/* ===== Content sections ===== */
+.panel{
+    background:var(--c-white);border-radius:20px;
+    box-shadow:var(--shadow);padding:30px 26px;margin-top:26px;
+}
+.panel h2{
+    font-family:'Shippori Mincho',serif;
+    font-size:24px;color:var(--c-primary);
+    display:flex;align-items:center;gap:10px;margin-bottom:8px;
+}
+.panel .lead{color:var(--c-secondary);font-size:15px;margin-bottom:22px;}
+
+/* timeline */
+.timeline{position:relative;padding-left:34px;}
+.timeline::before{
+    content:"";position:absolute;left:11px;top:6px;bottom:6px;width:3px;
+    background:linear-gradient(180deg,var(--c-tertiary),var(--c-gold));border-radius:2px;
+}
+.tl-item{position:relative;margin-bottom:22px;}
+.tl-item:last-child{margin-bottom:0;}
+.tl-item::before{
+    content:"";position:absolute;left:-28px;top:5px;width:16px;height:16px;
+    border-radius:50%;background:var(--c-secondary);border:3px solid var(--c-bg);
+}
+.tl-phase{font-weight:700;color:var(--c-primary);font-size:17px;}
+.tl-phase .num{color:var(--c-gold);margin-right:6px;}
+.tl-desc{font-size:14.5px;color:var(--c-text);margin-top:2px;}
+
+/* strengths */
+.strengths{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;}
+.strength{
+    background:var(--c-bg);border-radius:var(--radius);padding:20px;
+    border-left:5px solid var(--c-gold);
+}
+.strength .icon{font-size:30px;}
+.strength h3{color:var(--c-primary);font-size:16px;margin:8px 0 6px;}
+.strength p{font-size:13.5px;}
+
+/* roles table */
+.roles{width:100%;border-collapse:collapse;font-size:14px;}
+.roles th,.roles td{padding:12px 10px;text-align:left;border-bottom:1px solid var(--c-bg);}
+.roles th{color:var(--c-tertiary);font-size:12.5px;letter-spacing:.05em;}
+.roles td:first-child{font-weight:700;color:var(--c-primary);white-space:nowrap;}
+.tag-par{color:var(--c-secondary);font-weight:700;}
+.tag-seq{color:var(--c-quaternary);font-weight:700;}
+
+.footer{
+    text-align:center;margin-top:36px;color:var(--c-quaternary);font-size:13px;
+}
+.footer a{color:var(--c-tertiary);text-decoration:none;font-weight:700;}
+
+@media (max-width:560px){
+    .panel{padding:24px 18px;}
+    .conductor{width:80px;height:80px;font-size:38px;}
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+    <header class="header">
+        <span class="eyebrow">MULTI-AGENT ORCHESTRATION</span>
+        <h1 class="title">AI<span class="accent">オーケストラ</span></h1>
+        <p class="subtitle">一人の天才ソリストではなく、指揮者が率いる専門エージェントの「協奏」へ。</p>
+    </header>
+
+    <!-- ===== STAGE ===== -->
+    <section class="stage">
+        <div class="stage-label">— C O N C E R T &nbsp; S T A G E —</div>
+
+        <div class="conductor" id="conductor">🎼</div>
+        <div class="conductor-name">指揮者 / Orchestrator</div>
+        <div class="conductor-role">全体を統括し、各エージェントへタスクを配分・統合する</div>
+
+        <div class="sections" id="sections">
+            <!-- populated by JS -->
+        </div>
+
+        <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+
+        <div class="controls">
+            <button class="btn" id="playBtn">▶ 演奏を始める</button>
+            <div class="phase-pill" id="phasePill">待機中 — タクトを構えています</div>
+        </div>
+
+        <div class="log-wrap">
+            <div class="log" id="log"></div>
+        </div>
+    </section>
+
+    <!-- ===== ROLES ===== -->
+    <section class="panel">
+        <h2>🎻 セクション編成</h2>
+        <p class="lead">各楽器パートが、得意分野に特化したAIエージェントを担当します。</p>
+        <table class="roles">
+            <thead><tr><th>パート</th><th>役割</th><th>責務</th><th>実行</th></tr></thead>
+            <tbody id="rolesBody"></tbody>
+        </table>
+    </section>
+
+    <!-- ===== TIMELINE ===== -->
+    <section class="panel">
+        <h2>🎶 演奏の4楽章</h2>
+        <p class="lead">計画 → 並列実行 → 統合 → 検証・納品。一曲を奏でるように進行します。</p>
+        <div class="timeline" id="timelineBody"></div>
+    </section>
+
+    <!-- ===== STRENGTHS ===== -->
+    <section class="panel">
+        <h2>💡 オーケストレーションの強み</h2>
+        <p class="lead">なぜ「協奏」は「独奏」に勝るのか。</p>
+        <div class="strengths">
+            <div class="strength">
+                <div class="icon">⚡</div>
+                <h3>並列演奏で速い</h3>
+                <p>弦・金管・ハープが同時に音を奏でるように、専門エージェントが並行作業。独奏（単一エージェント）の何倍ものスピードで全体が進みます。</p>
+            </div>
+            <div class="strength">
+                <div class="icon">🎯</div>
+                <h3>専門特化で精度が高い</h3>
+                <p>各奏者が得意な楽器に集中するように、調査・実装・検証をそれぞれの専門家が担当。一人が全部を兼ねるより質が安定します。</p>
+            </div>
+            <div class="strength">
+                <div class="icon">🎼</div>
+                <h3>指揮者が調和を保つ</h3>
+                <p>オーケストレーターが全体のテンポと整合性を管理し、各パートの不協和音（矛盾・重複）を解消。多数が動いても一つの作品にまとまります。</p>
+            </div>
+        </div>
+    </section>
+
+    <div class="footer">
+        AIオーケストラ — グラフィックレコーディング風インタラクティブ &copy; 2026 ／
+        <a href="index.html">← トップへ戻る</a>
+    </div>
+</div>
+
+<script>
+/* ===== Data ===== */
+const SECTIONS = [
+    {id:'plan',  emoji:'🎷', name:'木管楽器', role:'設計・プランニング', resp:'要件を分解し、実行計画とアーキテクチャを描く', mode:'順次'},
+    {id:'research',emoji:'🎻', name:'弦楽器', role:'リサーチ・調査', resp:'仕様・前例・依存関係を幅広く調べ土台を作る', mode:'並列'},
+    {id:'code',  emoji:'🎺', name:'金管楽器', role:'実装・コーディング', resp:'計画に沿ってコードを書き、機能を形にする', mode:'並列'},
+    {id:'doc',   emoji:'🪕', name:'ハープ', role:'ドキュメント', resp:'成果を整理し、わかりやすく記録・要約する', mode:'並列'},
+    {id:'test',  emoji:'🥁', name:'打楽器', role:'テスト・検証', resp:'動作確認・品質チェックで正確性を担保する', mode:'順次'},
+];
+
+const PHASES = [
+    {name:'序曲 — 計画', desc:'指揮者がタクトを上げ、要件を読み解いて全体の楽譜（実行計画）を定める。',
+     active:['plan'],
+     logs:['[指揮者] 楽譜を読み解いています…要件を分解中','[設計] タスクを5つの楽章に分割しました','[設計] アーキテクチャ方針を決定','[指揮者] 各セクションへパート譜を配布']},
+    {name:'展開 — 並列実行', desc:'弦・金管・ハープが同時に走り出し、調査・実装・記録を並行して進める。',
+     active:['research','code','doc'],
+     logs:['[リサーチ] 仕様と既存事例を調査中…','[実装] コアモジュールを記述しています','[ドキュメント] 設計メモを下書き中','[リサーチ] 依存関係3件を特定しました']},
+    {name:'クライマックス — 統合', desc:'各パートの旋律を指揮者が一つに束ね、成果をかみ合わせて全体を調和させる。',
+     active:['code','doc'],
+     logs:['[指揮者] 各パートの成果を統合中…','[実装] モジュールを結合し旋律を合わせました','[指揮者] 不協和音を検出、調整します','[ドキュメント] 統合版の要約を更新']},
+    {name:'フィナーレ — 検証・納品', desc:'打楽器が最終チェックでリズムを締め、完成した楽曲（成果物）を届ける。',
+     active:['test'],
+     logs:['[テスト] 全ケースを実行中…','[テスト] 42件中42件パス ✓','[指揮者] フィナーレへ。成果物を仕上げます','[ドキュメント] 最終レポートを納品しました']},
+];
+
+/* ===== Build static UI ===== */
+const sectionsEl = document.getElementById('sections');
+SECTIONS.forEach(s=>{
+    const div=document.createElement('div');
+    div.className='section-card';div.id='card-'+s.id;
+    div.innerHTML=`<span class="emoji">${s.emoji}</span>
+        <div class="s-name">${s.name}</div>
+        <div class="s-role">${s.role}</div>
+        <span class="s-mode">${s.mode}</span>`;
+    sectionsEl.appendChild(div);
+});
+
+const rolesBody=document.getElementById('rolesBody');
+rolesBody.innerHTML=`<tr><td>🎼 指揮者</td><td>オーケストレーター</td><td>全体を統括し各エージェントへ配分・統合</td><td><span class="tag-par">常時</span></td></tr>`;
+SECTIONS.forEach(s=>{
+    const cls=s.mode==='並列'?'tag-par':'tag-seq';
+    rolesBody.innerHTML+=`<tr><td>${s.emoji} ${s.name}</td><td>${s.role}</td><td>${s.resp}</td><td><span class="${cls}">${s.mode}</span></td></tr>`;
+});
+
+const tl=document.getElementById('timelineBody');
+PHASES.forEach((p,i)=>{
+    tl.innerHTML+=`<div class="tl-item"><div class="tl-phase"><span class="num">第${i+1}楽章</span>${p.name}</div><div class="tl-desc">${p.desc}</div></div>`;
+});
+
+/* ===== Performance engine ===== */
+const playBtn=document.getElementById('playBtn');
+const phasePill=document.getElementById('phasePill');
+const conductor=document.getElementById('conductor');
+const progressBar=document.getElementById('progressBar');
+const logEl=document.getElementById('log');
+let playing=false;
+
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+function addLog(text){
+    const tag=text.match(/^\[(.+?)\]/);
+    const rest=text.replace(/^\[.+?\]/,'');
+    const line=document.createElement('div');
+    line.className='log-line';
+    line.innerHTML=tag?`<span class="tag">[${tag[1]}]</span>${rest}`:text;
+    logEl.appendChild(line);
+    logEl.scrollTop=logEl.scrollHeight;
+}
+function clearStates(){
+    SECTIONS.forEach(s=>document.getElementById('card-'+s.id).classList.remove('playing'));
+}
+
+async function perform(){
+    if(playing) return;
+    playing=true;
+    playBtn.disabled=true;
+    logEl.innerHTML='';
+    SECTIONS.forEach(s=>document.getElementById('card-'+s.id).classList.remove('done'));
+    conductor.classList.add('active');
+    addLog('[指揮者] タクトを構えました。演奏を開始します。');
+
+    for(let i=0;i<PHASES.length;i++){
+        const p=PHASES[i];
+        clearStates();
+        phasePill.textContent=`第${i+1}楽章 — ${p.name}`;
+        p.active.forEach(id=>document.getElementById('card-'+id).classList.add('playing'));
+        for(const l of p.logs){ addLog(l); await wait(720); }
+        progressBar.style.width=((i+1)/PHASES.length*100)+'%';
+        await wait(420);
+    }
+
+    clearStates();
+    SECTIONS.forEach(s=>document.getElementById('card-'+s.id).classList.add('done'));
+    conductor.classList.remove('active');
+    phasePill.textContent='🎉 演奏終了 — 成果物を納品しました';
+    addLog('[指揮者] ブラボー！全パートが調和し、一つの作品が完成しました。');
+    playBtn.textContent='↻ もう一度演奏する';
+    playBtn.disabled=false;
+    playing=false;
+}
+playBtn.addEventListener('click',perform);
+</script>
+</body>
+</html>
